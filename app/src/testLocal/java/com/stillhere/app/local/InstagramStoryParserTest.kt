@@ -22,6 +22,25 @@ class InstagramStoryParserTest {
     fun noUserIsNull() = assertNull(InstagramStoryParser.userId("""{"data":{"user":null}}"""))
 
     @Test
+    fun searchFindsTheUserByExactName() = assertEquals(
+        "42",
+        InstagramStoryParser.userIdFromSearch(
+            """{"users":[{"user":{"pk":"7","username":"someone_else"}},{"user":{"pk":"42","username":"SomeOne"}}]}""",
+            "someone",
+        ),
+    )
+
+    @Test
+    fun searchWithoutTheUserIsNull() =
+        assertNull(InstagramStoryParser.userIdFromSearch("""{"users":[{"user":{"pk":"7","username":"other"}}]}""", "someone"))
+
+    @Test
+    fun theMediaApiAnswerIsOneStory() = assertEquals(
+        listOf(RemoteMedia("clip.mp4", "222", ".mp4")),
+        InstagramStoryParser.media("""{"items":[$video]}""", "222"),
+    )
+
+    @Test
     fun everyStoryInTheReelWithTheBestFileOfEach() = assertEquals(
         listOf(RemoteMedia("big.jpg", "111", ".jpg"), RemoteMedia("clip.mp4", "222", ".mp4")),
         InstagramStoryParser.parse("""{"reels":{"42":{"id":"42","items":[$photo,$video]}}}""", "42", null),

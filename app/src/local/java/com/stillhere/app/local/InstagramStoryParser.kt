@@ -19,6 +19,21 @@ object InstagramStoryParser {
         return user["id"]?.jsonPrimitive?.contentOrNull
     }
 
+    /** The user id of [username] in `web/search/topsearch/`, or null when it isn't listed. */
+    fun userIdFromSearch(body: String, username: String): String? {
+        val users = (parse(body)?.get("users") as? JsonArray).orEmpty()
+        val user = users.mapNotNull { (it as? JsonObject)?.get("user") as? JsonObject }
+            .firstOrNull { idOf(it["username"]).equals(username, ignoreCase = true) }
+            ?: return null
+        return idOf(user["pk"]) ?: idOf(user["pk_id"]) ?: idOf(user["id"])
+    }
+
+    /** The one story in `api/v1/media/{id}/info/`, named after [storyId]. */
+    fun media(body: String, storyId: String): List<RemoteMedia> {
+        val item = (parse(body)?.get("items") as? JsonArray)?.firstOrNull() as? JsonObject ?: return emptyList()
+        return listOfNotNull(InstagramMediaParser.mediaOf(item, storyId))
+    }
+
     /**
      * The files of reel [reelId] in `api/v1/feed/reels_media/`, oldest first, or
      * only story [storyId] when it is given. Each file is named after its story.

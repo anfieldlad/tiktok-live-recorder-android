@@ -71,7 +71,7 @@ class InstagramApi(client: OkHttpClient, private val apiBase: String = "https://
             noRedirectClient.newCall(request).execute().use { response ->
                 when {
                     response.code == 401 || response.code == 403 || response.code in 300..399 ->
-                        throw EngineFailure("Your Instagram sign-in has expired. Sign in again.")
+                        throw EngineFailure(EXPIRED)
                     response.code == 404 -> throw EngineFailure("ERROR: HTTP Error 404: Not Found")
                     !response.isSuccessful -> throw EngineFailure("Instagram answered HTTP ${response.code}")
                     else -> response.body?.string().orEmpty()
@@ -80,9 +80,14 @@ class InstagramApi(client: OkHttpClient, private val apiBase: String = "https://
         }
     }
 
-    private companion object {
+    companion object {
+        const val EXPIRED = "Your Instagram sign-in has expired. Sign in again."
+
         // Instagram's own web client id; the API refuses requests without one.
-        const val WEB_APP_ID = "936619743392459"
+        private const val WEB_APP_ID = "936619743392459"
+
+        /** A failure no other call to Instagram would get past: asking again only makes it worse. */
+        fun isFinal(e: EngineFailure): Boolean = e.raw == EXPIRED || "HTTP 429" in e.raw
     }
 }
 
@@ -113,7 +118,8 @@ class InstagramEngine(
  * yt-dlp reads the owner's id out of the story page, and Instagram only serves
  * that page in full to a browser it can't tell apart from Chrome — which yt-dlp
  * on Android can't impersonate. So it reports a login wall even when signed in.
- * This asks the web API for the id instead.
+ * This asks the web API instead, in as few calls as it can: Instagram
+ * rate-limits the profile lookup quickly.
  */
 class InstagramStoryEngine(
     client: OkHttpClient,
@@ -128,14 +134,8 @@ class InstagramStoryEngine(
             if (session == null) throw EngineFailure("Sign in to Instagram to save stories.")
             val link = InstagramStoryLink.fromUrl(routed.url)
                 ?: throw EngineFailure("ERROR: Unsupported URL: ${routed.url}")
-            val userId = link.username?.let { name ->
-                InstagramStoryParser.userId(
-                    api.get("/api/v1/users/web_profile_info/?username=${URLEncoder.encode(name, "UTF-8")}", session),
-                ) ?: throw EngineFailure("Instagram did not say whose stories these are.")
-            }
-            val reelId = link.reelId(userId) ?: throw EngineFailure("ERROR: Unsupported URL: ${routed.url}")
-            val body = api.get("/api/v1/feed/reels_media/?reel_ids=${URLEncoder.encode(reelId, "UTF-8")}", session)
-            val media = InstagramStoryParser.parse(body, reelId, link.storyId)
+            val media = link.storyId?.let { named(it, session) }?.takeIf { it.isNotEmpty() }
+                ?: reel(link, session)
             if (media.isEmpty()) {
                 throw EngineFailure(
                     if (link.storyId != null) "This story is no longer available."
@@ -144,4 +144,36 @@ class InstagramStoryEngine(
             }
             media.forEach { engineCall { downloader.download(it, outDir, "https://www.instagram.com/") } }
         }
+
+    // A story's id is a media id, so a link that names one needs no lookup of
+    // whose it is. Null when the media API won't say, so the reel is tried.
+    private fun named(storyId: String, session: Session): List<RemoteMedia>? = try {
+        InstagramStoryParser.media(api.get("/api/v1/media/$storyId/info/", session), storyId)
+    } catch (e: EngineFailure) {
+        if (InstagramApi.isFinal(e)) throw e
+        null
+    }
+
+    private fun reel(link: InstagramStoryLink, session: Session): List<RemoteMedia> {
+        val reelId = link.reelId(link.username?.let { userId(it, session) })
+            ?: throw EngineFailure("ERROR: Unsupported URL")
+        val body = api.get("/api/v1/feed/reels_media/?reel_ids=${encode(reelId)}", session)
+        return InstagramStoryParser.parse(body, reelId, link.storyId)
+    }
+
+    // Search answers "whose id is this?" too, and is limited far less than the
+    // profile lookup, which stays as the fallback.
+    private fun userId(username: String, session: Session): String {
+        val found = try {
+            InstagramStoryParser.userIdFromSearch(api.get("/web/search/topsearch/?query=${encode(username)}", session), username)
+        } catch (e: EngineFailure) {
+            if (InstagramApi.isFinal(e)) throw e
+            null
+        }
+        return found
+            ?: InstagramStoryParser.userId(api.get("/api/v1/users/web_profile_info/?username=${encode(username)}", session))
+            ?: throw EngineFailure("Instagram did not say whose stories these are.")
+    }
+
+    private fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
 }
