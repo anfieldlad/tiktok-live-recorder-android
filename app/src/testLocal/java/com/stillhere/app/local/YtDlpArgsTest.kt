@@ -3,6 +3,7 @@ package com.stillhere.app.local
 import com.stillhere.app.domain.Platform
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -29,7 +30,8 @@ class YtDlpArgsTest {
     fun neverImpersonates() = Platform.entries.forEach { assertFalse(flat(it).contains("--impersonate")) }
 
     @Test
-    fun instagramKeepsCarousels() = assertFalse(flat(Platform.INSTAGRAM).contains("--no-playlist"))
+    fun aStoryLinkWithAnIdSavesOnlyThatStory() =
+        Platform.entries.forEach { assertTrue(flat(it).contains("--no-playlist")) }
 
     @Test
     fun cookiesOnlyWhenGiven() {

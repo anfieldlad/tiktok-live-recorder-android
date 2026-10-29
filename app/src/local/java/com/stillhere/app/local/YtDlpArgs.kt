@@ -12,9 +12,11 @@ object YtDlpArgs {
     const val OUTPUT_TEMPLATE = "%(title).80s-%(id)s.%(ext)s"
 
     fun build(platform: Platform, outDir: File, cookieFile: File?): List<YtDlpOption> = buildList {
-        // The server passes --no-playlist for TikTok and YouTube but not for
-        // Instagram, where a carousel is a playlist and every item is wanted.
-        if (platform != Platform.INSTAGRAM) add(YtDlpOption("--no-playlist"))
+        // Every platform, as the server does. On Instagram it only changes a story
+        // link that names one story: without it yt-dlp saves every story the
+        // account has up. Carousels are not affected, since yt-dlp's Instagram
+        // extractor reads the flag for stories alone.
+        add(YtDlpOption("--no-playlist"))
         add(YtDlpOption("--check-formats"))
         // No --impersonate: it needs curl_cffi, which has no Android build.
         referer(platform)?.let { add(YtDlpOption("--add-header", "Referer: $it")) }
