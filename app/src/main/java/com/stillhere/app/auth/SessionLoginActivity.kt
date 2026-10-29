@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Full-screen WebView that signs the user into TikTok or Instagram, captures the
- * `sessionid` cookie once login succeeds, and hands it to this flavor's session
+ * `sessionid` cookie once login has finished, and hands it to this flavor's session
  * store — the backend, or storage on the phone.
  *
  * After a Google/third-party login the platform often redirects via JS to a page that
@@ -38,6 +38,7 @@ class SessionLoginActivity : ComponentActivity() {
 
     private lateinit var platform: Platform
     private var captured = false
+    private lateinit var webView: WebView
     private val handler = Handler(Looper.getMainLooper())
 
     private val pollCookies = object : Runnable {
@@ -59,7 +60,7 @@ class SessionLoginActivity : ComponentActivity() {
             .getOrDefault(Platform.INSTAGRAM)
         title = "Log in to ${platform.label}"
 
-        val webView = WebView(this)
+        webView = WebView(this)
         setContentView(buildLayout(webView))
 
         val cookies = CookieManager.getInstance()
@@ -132,12 +133,11 @@ class SessionLoginActivity : ComponentActivity() {
         }
     }
 
-    /** Read the current sessionid from the cookie store, or null if not logged in yet. */
+    /** The current sessionid, or null until the login has finished — see [LoginCapture]. */
     private fun currentSessionId(): String? {
         val cookies = CookieManager.getInstance()
         cookies.flush()
-        val header = cookies.getCookie(cookieUrl(platform)) ?: return null
-        return extractCookie(header, "sessionid")
+        return LoginCapture.sessionId(platform, webView.url, cookies.getCookie(cookieUrl(platform)))
     }
 
     private fun captureNow() {
@@ -147,7 +147,11 @@ class SessionLoginActivity : ComponentActivity() {
             captured = true
             saveAndFinish(sessionId)
         } else {
-            Toast.makeText(this, "Not signed in yet — finish logging in first.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                "Not signed in yet — finish logging in, including any check ${platform.label} shows.",
+                Toast.LENGTH_SHORT,
+            ).show()
         }
     }
 
@@ -206,13 +210,5 @@ class SessionLoginActivity : ComponentActivity() {
 
         private const val NO_LOGIN_FOR_YOUTUBE =
             "YouTube is fetched anonymously and has no login to capture"
-
-        /** Pull a single cookie value out of a "a=1; b=2" cookie header. */
-        private fun extractCookie(header: String, name: String): String? =
-            header.split(";")
-                .map { it.trim() }
-                .firstOrNull { it.startsWith("$name=") }
-                ?.substringAfter("=")
-                ?.takeIf { it.length > 8 }
     }
 }
