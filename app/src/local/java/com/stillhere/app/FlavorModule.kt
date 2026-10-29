@@ -5,6 +5,7 @@ import com.stillhere.app.auth.SessionStore
 import com.stillhere.app.download.MediaSource
 import com.stillhere.app.local.Engine
 import com.stillhere.app.local.InstagramEngine
+import com.stillhere.app.local.InstagramStoryEngine
 import com.stillhere.app.local.LocalMediaSource
 import com.stillhere.app.local.RemoteDownloader
 import com.stillhere.app.local.TikTokEngine
@@ -50,6 +51,7 @@ class FlavorModule(private val app: StillHereApp) : Flavor {
                 Engine.TIKTOK to TikTokEngine(http),
                 Engine.TIKWM to TikwmEngine(http, downloader),
                 Engine.INSTAGRAM to InstagramEngine(http, downloader),
+                Engine.INSTAGRAM_STORY to InstagramStoryEngine(http, downloader),
             ),
             sessionId = sessions::sessionId,
         )

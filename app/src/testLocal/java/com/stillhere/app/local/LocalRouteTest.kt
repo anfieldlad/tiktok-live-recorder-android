@@ -25,6 +25,12 @@ class LocalRouteTest {
         assertEquals(listOf(Engine.YT_DLP, Engine.INSTAGRAM), plan("https://www.instagram.com/p/Cabc123XYZ/"))
 
     @Test
+    fun anInstagramStoryGoesToTheStoryApiThenYtDlp() = assertEquals(
+        listOf(Engine.INSTAGRAM_STORY, Engine.YT_DLP),
+        plan("https://www.instagram.com/stories/someone/4018382379445142926?utm_source=ig_story_item_share"),
+    )
+
+    @Test
     fun youtubeIsYtDlpOnly() =
         assertEquals(listOf(Engine.YT_DLP), plan("https://youtube.com/shorts/abcDEF12345"))
 }
