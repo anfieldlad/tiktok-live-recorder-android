@@ -8,15 +8,23 @@ class InstagramStoryLinkTest {
 
     @Test
     fun aSharedStoryLinkNamesItsStory() = assertEquals(
-        InstagramStoryLink("4018382379445142926"),
+        InstagramStoryLink("4018382379445142926", "ramadhaniabakrie"),
         InstagramStoryLink.fromUrl(
             "https://www.instagram.com/stories/ramadhaniabakrie/4018382379445142926?utm_source=ig_story_item_share&obrf=x",
         ),
     )
 
     @Test
-    fun aProfilesStoriesNameNone() =
-        assertEquals(InstagramStoryLink(null), InstagramStoryLink.fromUrl("https://instagram.com/stories/some.one_1/"))
+    fun aProfilesStoriesNameNoStoryButTheAccount() = assertEquals(
+        InstagramStoryLink(null, "some.one_1"),
+        InstagramStoryLink.fromUrl("https://instagram.com/stories/some.one_1/"),
+    )
+
+    @Test
+    fun aProfilesStoriesWithoutATrailingSlashNameTheAccount() = assertEquals(
+        InstagramStoryLink(null, "someone"),
+        InstagramStoryLink.fromUrl("https://www.instagram.com/stories/someone?igsh=x"),
+    )
 
     @Test
     fun aSharedHighlightNamesItsStoryInTheQuery() = assertEquals(

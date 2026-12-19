@@ -1,6 +1,5 @@
 package com.stillhere.app.local
 
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -10,10 +9,8 @@ import kotlinx.serialization.json.longOrNull
 /** Reads `api/v1/media/{id}/info/` into the files a post is made of, in order. */
 object InstagramMediaParser {
 
-    private val json = Json { ignoreUnknownKeys = true }
-
     fun parse(body: String, shortcode: String): List<RemoteMedia> {
-        val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return emptyList()
+        val root = InstagramJson.parseObject(body) ?: return emptyList()
         val item = (root["items"] as? JsonArray)?.firstOrNull() as? JsonObject ?: return emptyList()
         val parts = (item["carousel_media"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: listOf(item)
         return parts.mapIndexedNotNull { index, part ->

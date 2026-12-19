@@ -44,4 +44,13 @@ class InstagramMediaParserTest {
         assertTrue(InstagramMediaParser.parse("""{"items":[],"status":"ok"}""", "x").isEmpty())
         assertTrue(InstagramMediaParser.parse("""<html>login</html>""", "x").isEmpty())
     }
+
+    @Test
+    fun aGuardedAnswerParsesLikeAnUnguardedOne() {
+        val body = """{"items":[{"image_versions2":{"candidates":[{"width":1080,"height":1350,"url":"https://cdn.example/a.jpg"}]}}]}"""
+
+        val expected = listOf(RemoteMedia("https://cdn.example/a.jpg", "Cabc-01", ".jpg"))
+        assertEquals(expected, InstagramMediaParser.parse(body, "Cabc"))
+        assertEquals(expected, InstagramMediaParser.parse("for (;;);$body", "Cabc"))
+    }
 }
