@@ -1,20 +1,24 @@
-# Still Here — Android
+# Still Here
 
-A small, native Android app that saves TikTok, Instagram and YouTube posts straight into your phone's
-gallery. It comes as two apps from one codebase: **Still Here** sends links to your self-hosted
-[`ttl-downloader`](../ttl-downloader) backend (which runs `yt-dlp` / `gallery-dl`), and **Still Here
-Local** needs no server at all.
+Still Here saves TikTok, Instagram and YouTube posts straight into your phone's gallery. This is the
+Android app; its companion is the self-hosted Still Here web app and backend (the
+[`ttl-downloader`](../ttl-downloader) repo), which shares its name and its look.
 
-Still Here is a **thin client** to your backend — it does no extraction itself. It hands the backend a
-URL and streams the result to the gallery. Still Here Local is the other flavor: no backend at all, it
-does the extraction on the phone itself, with a bundled yt-dlp. Both are built for **personal / sideload**
-use (no Play Store), Android only.
+The Android app ships as two flavors from one codebase:
+
+- **Still Here** (`server` flavor) uses the backend. It hands the backend a link, the backend runs
+  `yt-dlp` / `gallery-dl`, and the app streams the result into the gallery. It does no extraction
+  itself, and it can also record TikTok lives and keep auto-record orders.
+- **Still Here Local** (`local` flavor) needs no server. It downloads on the device itself: it reads
+  TikTok and Instagram directly and runs a bundled yt-dlp for the rest.
+
+Both are built for **personal / sideload** use (no Play Store), Android only.
 
 ## Two apps, one codebase
 
 | | **Still Here** (`server`) | **Still Here Local** (`local`) |
 |---|---|---|
-| Does the work | your `ttl-downloader` backend | this phone, with a bundled yt-dlp |
+| Does the work | your Still Here backend (`ttl-downloader`) | this phone, with a bundled yt-dlp |
 | Save posts (TikTok, Instagram, YouTube) | yes | yes |
 | Record a live | yes | not yet |
 | Auto-record, shared register | yes | no |
@@ -23,8 +27,9 @@ use (no Play Store), Android only.
 
 Both install side by side (`com.stillhere.app` and `com.stillhere.app.local`).
 Local reads TikTok itself (yt-dlp can't on Android), falls back to tikwm.com only
-when that fails, and uses Instagram's media API for photo posts. The media API
-needs an Instagram sign-in.
+when that fails, and uses Instagram's web API for photo posts and stories — a
+single shared story, or everything on `instagram.com/stories/USER/`. The
+Instagram API needs an Instagram sign-in.
 
 ## Screenshots
 
@@ -71,8 +76,9 @@ Still Here only:
 
 Still Here Local only:
 
-- **No server** — TikTok is read directly by the app, Instagram and YouTube by a bundled yt-dlp (with
-  ffmpeg, so YouTube's audio and video are merged into one MP4).
+- **No server** — TikTok, Instagram photo posts and Instagram stories are read directly by the app;
+  videos, reels and YouTube go through a bundled yt-dlp (with ffmpeg, so YouTube's audio and video are
+  merged into one MP4).
 - **Sessions stay on the phone** — kept in app-private storage, excluded from cloud backup and
   device-to-device transfer, and sent only to the platform they belong to.
 - **Keeps yt-dlp current** — checks for a new yt-dlp once a day, or on demand from the Sessions sheet.
@@ -99,7 +105,7 @@ an age-gated live, where the full cookie jar behaved identically.
 
 ### 1. Run the backend reachable from your phone
 
-In the `ttl-downloader` repo, bind to all interfaces and keep it on a private network the phone can reach
+Only Still Here (`server`) needs this. In the backend's `ttl-downloader` repo, bind to all interfaces and keep it on a private network the phone can reach
 (Tailscale recommended):
 
 ```bash
@@ -192,6 +198,8 @@ app/src/local/java/com/stillhere/app/
     LocalRoute.kt, Engines.kt, EngineCalls.kt, LocalMediaSource.kt    Which engine handles a link, in order, and how failures fall through
     TikTokEngine.kt, TikTokPageParser.kt, TikwmParser.kt    Read TikTok directly with OkHttp; fall back to tikwm.com
     InstagramMediaParser.kt, InstagramShortcode.kt    Instagram's media API, for photo posts
+    InstagramStoryLink.kt, InstagramStoryParser.kt, InstagramProfilePage.kt    Stories: one named story, or a profile's whole tray
+    InstagramJson.kt                 Strips the `for (;;);` guard Instagram puts before some JSON answers
     RemoteDownloader.kt, RemoteMedia.kt, PublicUrl.kt    Fetch a fallback engine's URLs, guarded against a hostile server-side redirect
     SessionCookies.kt, JobCookieJar.kt    Per-platform cookie facts; a per-save jar for signed CDN URLs
     MediaExtension.kt, FriendlyError.kt    Extension from a response; an engine failure -> a sentence for the user
